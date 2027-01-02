@@ -874,6 +874,7 @@ main > section#how { border-top: 1px solid var(--rule); padding-top: clamp(64px,
             </select>
           </label>
           <label for="msg">Tell us more<textarea id="msg"></textarea></label>
+          <input id="hp" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <button class="btn" type="submit">Come on in</button>
           <p class="note" id="formNote" hidden></p>
         </form></div>
@@ -892,14 +893,34 @@ main > section#how { border-top: 1px solid var(--rule); padding-top: clamp(64px,
 <script>
 {
   const $ = id => document.getElementById(id);
-  $("contactForm").addEventListener("submit", e => {
+  $("contactForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const n = $("formNote");
-    const name = $("name").value.trim();
-    n.textContent = (!name || !/^\S+@\S+\.\S+$/.test($("email").value.trim()))
-      ? "Add your name and a valid email so we can reply."
-      : `Thanks, ${name}. This form is a demo and hasn’t sent anything yet. Connect it to your inbox to receive messages.`;
+    const n = $("formNote"), btn = e.target.querySelector("button[type=submit]");
+    const v = id => $(id).value.trim();
+    const name = v("name"), email = v("email");
     n.hidden = false;
+    if (!name || !/^\S+@\S+\.\S+$/.test(email)) { n.textContent = "Add your name and a valid email so we can reply."; return; }
+    if (v("hp")) return;
+    btn.disabled = true; n.textContent = "Sending…";
+    try {
+      const r = await fetch("https://formsubmit.co/ajax/hello@wereaudieri.com", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          _subject: "New note from wereaudieri.com: " + name,
+          _template: "table",
+          _replyto: email,
+          Name: name, Email: email, Organization: v("org"),
+          "What’s going on": v("topic"), "How they’d like to work": v("way"), Message: v("msg")
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || String(d.success) !== "true") throw new Error(d.message || r.status);
+      e.target.reset();
+      n.textContent = `Thanks, ${name}. It’s in our inbox. We’ll be in touch.`;
+    } catch (err) {
+      n.textContent = "That didn’t go through. Email us at hello@wereaudieri.com and we’ll pick it up there.";
+    } finally { btn.disabled = false; }
   });
 }
 
